@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>館長洗腦網</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #fff;
+    font-family: "Microsoft YaHei", "PingFang TC", sans-serif;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow-x: hidden;
+  }
+
+  .container {
+    text-align: center;
+    max-width: 500px;
+    padding: 40px 20px;
+  }
+
+  h1 {
+    font-size: 2rem;
+    color: #222;
+    margin-bottom: 8px;
+  }
+  .subtitle {
+    font-size: 0.95rem;
+    color: #999;
+    margin-bottom: 32px;
+  }
+
+  /* Counter */
+  .counter-section {
+    margin-bottom: 24px;
+  }
+  .counter-label {
+    font-size: 0.9rem;
+    color: #888;
+  }
+  .counter-number {
+    font-size: 3.5rem;
+    font-weight: bold;
+    color: #c0392b;
+    line-height: 1.2;
+  }
+  .counter-unit {
+    font-size: 1rem;
+    color: #aaa;
+  }
+
+  /* Button */
+  .btn {
+    width: 180px;
+    height: 180px;
+    border-radius: 50%;
+    border: 3px solid #e0e0e0;
+    background: #fff;
+    color: #444;
+    font-size: 1.2rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: transform 0.1s, box-shadow 0.1s;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn:hover {
+    box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+  }
+  .btn:active {
+    transform: scale(0.92);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  }
+  .btn.loading {
+    cursor: default;
+    color: #bbb;
+    border-color: #eee;
+  }
+
+  /* Image slide area */
+  .slide-stage {
+    position: fixed;
+    top: 0; right: 0; bottom: 0;
+    width: 50%;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .slide-img {
+    position: absolute;
+    max-width: 90%;
+    max-height: 80%;
+    object-fit: contain;
+    transform: translateX(120%);
+    opacity: 0;
+    transition: transform 0.4s cubic-bezier(0.22, 0.61, 0.36, 1),
+                opacity 0.3s ease;
+  }
+  .slide-img.show {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  .slide-img.hide {
+    transform: translateX(-120%);
+    opacity: 0;
+  }
+
+  /* Splash overlay */
+  .splash {
+    position: fixed;
+    inset: 0;
+    background: #fff;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.4s, visibility 0.4s;
+  }
+  .splash.gone {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .splash h2 {
+    font-size: 1.6rem;
+    color: #222;
+    margin-bottom: 24px;
+  }
+  .splash-btn {
+    width: 160px;
+    height: 60px;
+    border-radius: 30px;
+    border: 2px solid #c0392b;
+    background: #fff;
+    color: #c0392b;
+    font-size: 1.1rem;
+    font-weight: bold;
+    cursor: pointer;
+    letter-spacing: 2px;
+  }
+  .splash-btn:hover {
+    background: #c0392b;
+    color: #fff;
+  }
+
+  .footer {
+    margin-top: 40px;
+    font-size: 0.8rem;
+    color: #ccc;
+  }
+</style>
+</head>
+<body>
+
+<!-- Splash: 点击后播 intro 音频，再进入主界面 -->
+<div class="splash" id="splash">
+  <h2>🔊 進入館長洗腦網</h2>
+  <button class="splash-btn" id="splashBtn">進 入</button>
+</div>
+
+<div class="container">
+  <h1>館長洗腦網</h1>
+  <p class="subtitle">林北齁，點一下你就知道啦</p>
+
+  <div class="counter-section">
+    <p class="counter-label">已經被洗腦</p>
+    <p class="counter-number" id="counter">0</p>
+    <p class="counter-unit">次</p>
+  </div>
+
+  <button class="btn loading" id="btn" disabled>⋯</button>
+
+  <p class="footer">館長洗腦網 · 純屬娛樂</p>
+</div>
+
+<div class="slide-stage" id="stage"></div>
+
+<script>
+(() => {
+  const btn = document.getElementById('btn');
+  const counterEl = document.getElementById('counter');
+  const stage = document.getElementById('stage');
+  const splash = document.getElementById('splash');
+  const splashBtn = document.getElementById('splashBtn');
+
+  const images = ['img/01.jpg', 'img/02.jpg', 'img/03.jpg'];
+  let imgIndex = 0;
+  let count = parseInt(localStorage.getItem('gz-count') || '0');
+  counterEl.textContent = count.toLocaleString();
+
+  // Pre-create img elements
+  const imgEls = images.map(src => {
+    const el = document.createElement('img');
+    el.src = src;
+    el.className = 'slide-img';
+    stage.appendChild(el);
+    return el;
+  });
+
+  // Splash: click → play intro → fade out → activate button
+  splashBtn.addEventListener('click', () => {
+    const intro = new Audio('audio/intro.mp3');
+    intro.volume = 0.8;
+    intro.play().catch(() => {});
+    // Activate button after intro starts
+    btn.classList.remove('loading');
+    btn.textContent = '點我 👊';
+    btn.disabled = false;
+    splash.classList.add('gone');
+  });
+
+  // Main click handler
+  btn.addEventListener('click', () => {
+    count++;
+    counterEl.textContent = count.toLocaleString();
+    localStorage.setItem('gz-count', count);
+
+    // Play click audio
+    const sfx = new Audio('audio/click.mp3');
+    sfx.volume = 0.9;
+    sfx.play().catch(() => {});
+
+    // Slide image
+    const prev = imgEls[(imgIndex - 1 + images.length) % images.length];
+    const curr = imgEls[imgIndex];
+    prev.classList.remove('show');
+    prev.classList.add('hide');
+    curr.classList.remove('hide');
+    curr.classList.add('show');
+
+    imgIndex = (imgIndex + 1) % images.length;
+  });
+})();
+</script>
+
+</body>
+</html>
